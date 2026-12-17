@@ -1,4 +1,3 @@
-
 require('dotenv').config();
 
 const express = require('express');
@@ -9,23 +8,61 @@ const app = express();
 const PORT = process.env.PORT || 4242;
 
 const stripeKey = process.env.STRIPE_SECRET_KEY || '';
+const stripe = stripeKey.startsWith('sk_') &&
+  !stripeKey.includes('replace_me')
+  ? new Stripe(stripeKey)
+  : null;
 
-const stripe =
-  stripeKey.startsWith('sk_') && !stripeKey.includes('replace_me')
-    ? new Stripe(stripeKey)
-    : null;
-
-// Fichiers du site situés à la racine du dépôt
+// Les fichiers du site sont à la racine du dépôt GitHub
 app.use(express.static(__dirname));
 
-// Webhook Stripe : conserver le corps brut pour vérifier la signature
+// Vérification de l'état du paiement Stripe
+app.get('/api/status', (req, res) => {
+  res.json({
+    stripeConfigured: Boolean(stripe),
+    salesEnabled: process.env.STORE_SALES_ENABLED === 'true',
+    emailConfigured: Boolean(
+      process.env.RESEND_API_KEY &&
+      process.env.ORDER_FROM_EMAIL
+    )
+  });
+});
+
+// Catalogue LUXORA : prix en centimes
+const products = {
+  'dior-b30-white': { name: 'Dior B30 blanche', price: 13000 },
+  'dior-b30-black': { name: 'Dior B30 noire', price: 13000 },
+  'on-cloud-cloudtilt': { name: 'On Cloud Cloudtilt', price: 13000 },
+  'asics-gel-nyc-pink': { name: 'Asics Gel NYC rose', price: 13000 },
+  'lv-trainer': { name: 'LV Trainer', price: 21000 },
+  'saucony-omni-9': { name: 'Saucony Omni 9 turquoise', price: 12000 },
+  'nike-tn-black': { name: 'TN noire', price: 12000 },
+  'nike-tn-white': { name: 'TN blanche', price: 12000 },
+  'dior-b22-black': { name: 'Dior B22 noire', price: 13000 },
+  'prada-americas-cup': { name: 'Prada Americas Cup', price: 25000 },
+  'gucci-platform-mules': { name: 'Gucci mules plateforme', price: 21000 },
+  'fendi-cap': { name: 'Casquette Fendi', price: 24000 },
+  'hermes-towels': { name: 'Serviettes Hermès', price: 7000 },
+  'gucci-towels': { name: 'Serviettes Gucci', price: 7000 },
+  'ralph-lauren-pull': { name: 'Pull Ralph Lauren', price: 6599 },
+  'lv-beanie': { name: 'Bonnet Louis Vuitton', price: 4500 },
+  'gshock-watch': { name: 'Montre G-Shock', price: 9599 },
+  'portugal-shirt': { name: 'Maillot Portugal', price: 4000 },
+  'mexico-shirt': { name: 'Maillot Mexique', price: 4000 },
+  'france-shirt': { name: 'Maillot France', price: 4000 },
+  'morocco-shirt': { name: 'Maillot Maroc', price: 4000 },
+  'argentina-shirt': { name: 'Maillot Argentine', price: 4000 },
+  'bayern-shirt': { name: 'Maillot Bayern', price: 4000 }
+};
+
+// Webhook Stripe : le corps brut doit être conservé
 app.post(
   '/api/stripe-webhook',
   express.raw({ type: 'application/json' }),
   async (req, res) => {
     const secret = process.env.STRIPE_WEBHOOK_SECRET || '';
 
-    if (!stripe || !secret || secret.includes('replace_me')) {
+    if (!stripe || !secret) {
       return res.status(400).send('Webhook non configuré.');
     }
 
@@ -37,8 +74,8 @@ app.post(
         req.headers['stripe-signature'],
         secret
       );
-    } catch (err) {
-      return res.status(400).send(`Signature webhook invalide : ${err.message}`);
+    } catch (error) {
+      return res.status(400).send('Signature invalide.');
     }
 
     if (event.type === 'checkout.session.completed') {
@@ -49,37 +86,39 @@ app.post(
         );
 
         const customer = session.customer_details || {};
-
         const lines = (session.line_items?.data || [])
-          .map(item => `${item.description} × ${item.quantity}`)
+          .map(item => `${item.description} x ${item.quantity}`)
           .join('\n');
 
         const total = new Intl.NumberFormat('fr-FR', {
           style: 'currency',
-          currency: (session.currency || 'eur').toUpperCase()
+          currency: 'EUR'
         }).format((session.amount_total || 0) / 100);
 
-        const apiKey = process.env.RESEND_API_KEY || '';
-        const from = process.env.ORDER_FROM_EMAIL || '';
+        const apiKey = process.env.RESEND_API_KEY;
+        const from = process.env.ORDER_FROM_EMAIL;
 
         if (apiKey && from) {
-          const emailResponse = await fetch('https://api.resend.com/emails', {
-            method: 'POST',
-            headers: {
-              Authorization: `Bearer ${apiKey}`,
-              'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-              from,
-              to: [
-                process.env.ORDER_NOTIFICATION_EMAIL ||
-                'goberge352@gmail.com'
-              ],
-              subject: `Nouvelle commande LUXORA — ${total}`,
-              text: `Paiement Stripe confirmé
+          const response = await fetch(
+            'https://api.resend.com/emails',
+            {
+              method: 'POST',
+              headers: {
+                Authorization: `Bearer ${apiKey}`,
+                'Content-Type': 'application/json'
+              },
+              body: JSON.stringify({
+                from,
+                to: [
+                  process.env.ORDER_NOTIFICATION_EMAIL ||
+                  'goberge352@gmail.com'
+                ],
+                subject: `Nouvelle commande LUXORA - ${total}`,
+                text: `
+Paiement confirmé
 
 Client : ${customer.name || ''}
-E-mail : ${customer.email || ''}
+Email : ${customer.email || ''}
 Téléphone : ${customer.phone || ''}
 Adresse : ${JSON.stringify(customer.address || {})}
 
@@ -87,23 +126,18 @@ Articles :
 ${lines}
 
 Total : ${total}
-Référence : ${session.id}`
-            })
-          });
-
-          if (!emailResponse.ok) {
-            console.error(
-              'Erreur Resend :',
-              await emailResponse.text()
-            );
-          }
-        } else {
-          console.log(
-            'Paiement confirmé. Configurez RESEND_API_KEY et ORDER_FROM_EMAIL pour recevoir les e-mails.'
+Référence : ${session.id}
+`
+              })
+            }
           );
+
+          if (!response.ok) {
+            console.error('Erreur Resend :', await response.text());
+          }
         }
-      } catch (err) {
-        console.error('Erreur de traitement du paiement :', err);
+      } catch (error) {
+        console.error('Erreur webhook :', error);
       }
     }
 
@@ -113,39 +147,29 @@ Référence : ${session.id}`
 
 app.use(express.json());
 
-// Catalogue et prix en centimes
-const products = {
-  'dior-b30-white': { name: 'Dior B30 blanche', price: 13000 },
-  'dior-b30-black': { name: 'Dior B30 noire', price: 13000 },
-  'on-cloud-cloudtilt': { name: 'On Cloud Cloudtilt', price: 13000 },
-  'asics-gel-nyc-pink': { name: 'Asics Gel NYC rose', price: 13000 },
-  'lv-trainer': { name: 'Louis Vuitton LV Trainer', price: 21000 },
-  'saucony-omni-9': { name: 'Saucony Omni 9 bleu turquoise', price: 12000 },
-  'nike-tn-black': { name: 'Nike TN noire', price: 12000 },
-  'nike-tn-white': { name: 'Nike TN blanche', price: 12000 },
-  'dior-b22-black': { name: 'Dior B22 noire', price: 13000 },
-  'gucci-platform-mules': { name: 'Gucci mules à plateforme', price: 21000 }
-};
-
-// Création de la session de paiement Stripe
+// Création du paiement Stripe
 app.post('/api/create-checkout-session', async (req, res) => {
   try {
     if (process.env.STORE_SALES_ENABLED !== 'true') {
       return res.status(403).json({
-        error: 'Les ventes sont désactivées. Configurez et vérifiez la boutique avant de les activer.'
+        error: 'Les ventes sont désactivées.'
       });
     }
 
     if (!stripe) {
       return res.status(503).json({
-        error: 'Stripe n’est pas encore configuré. Ajoutez une clé secrète Stripe valide.'
+        error: 'Stripe doit être configuré dans Render.'
       });
     }
 
-    const items = Array.isArray(req.body.items) ? req.body.items : [];
+    const items = Array.isArray(req.body.items)
+      ? req.body.items
+      : [];
 
     if (!items.length || items.length > 30) {
-      return res.status(400).json({ error: 'Panier invalide.' });
+      return res.status(400).json({
+        error: 'Panier invalide.'
+      });
     }
 
     const line_items = items.map(item => {
@@ -156,13 +180,7 @@ app.post('/api/create-checkout-session', async (req, res) => {
       );
 
       if (!product) {
-        throw new Error('Un article du panier est invalide.');
-      }
-
-      const size = Number(item.size);
-
-      if (!Number.isInteger(size) || size < 37 || size > 45) {
-        throw new Error('Pointure invalide. Choisissez une pointure de 37 à 45.');
+        throw new Error('Produit invalide.');
       }
 
       return {
@@ -171,14 +189,13 @@ app.post('/api/create-checkout-session', async (req, res) => {
           currency: 'eur',
           unit_amount: product.price,
           product_data: {
-            name: `${product.name} — Pointure ${size}`
+            name: product.name
           }
         }
       };
     });
 
-    const base =
-      process.env.PUBLIC_BASE_URL ||
+    const base = process.env.PUBLIC_BASE_URL ||
       `${req.protocol}://${req.get('host')}`;
 
     const session = await stripe.checkout.sessions.create({
@@ -187,7 +204,8 @@ app.post('/api/create-checkout-session', async (req, res) => {
       billing_address_collection: 'required',
       shipping_address_collection: {
         allowed_countries: [
-          'FR', 'BE', 'LU', 'DE', 'ES', 'IT', 'NL', 'PT'
+          'FR', 'BE', 'LU', 'DE', 'ES',
+          'IT', 'NL', 'PT'
         ]
       },
       phone_number_collection: { enabled: true },
@@ -200,28 +218,16 @@ app.post('/api/create-checkout-session', async (req, res) => {
 
   } catch (error) {
     res.status(400).json({
-      error: error.message || 'Impossible de créer le paiement.'
+      error: error.message || 'Erreur de paiement.'
     });
   }
 });
 
-// Vérification de la configuration
-app.get('/api/status', (_req, res) => {
-  res.json({
-    stripeConfigured: Boolean(stripe),
-    salesEnabled: process.env.STORE_SALES_ENABLED === 'true',
-    emailConfigured: Boolean(
-      process.env.RESEND_API_KEY &&
-      process.env.ORDER_FROM_EMAIL
-    )
-  });
-});
-
-// Affichage de la page d'accueil
-app.get('*', (_req, res) => {
+// Page d'accueil
+app.get('*', (req, res) => {
   res.sendFile(path.join(__dirname, 'index.html'));
 });
 
 app.listen(PORT, () => {
-  console.log(`LUXORA running on port ${PORT}`);
+  console.log(`LUXORA démarré sur le port ${PORT}`);
 });
