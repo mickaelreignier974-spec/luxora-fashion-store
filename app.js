@@ -27,14 +27,18 @@ const products = [
   {id:'gshock-watch',name:'G-Shock transparente',brand:'Casio',category:'Montres',price:95.99,image:'gshock.webp'}
 ];
 
-// Les photos sont directement à la racine du dépôt GitHub.
-const imagePath = filename => `/${filename}`;
-
 const $ = selector => document.querySelector(selector);
+const imagePath = filename => `/${filename}`;
 
 let activeCategory = 'all';
 let activeBrand = 'all';
 let cart = [];
+
+const homeProducts = [
+  'dior-b30-white',
+  'dior-b30-black',
+  'dior-b22-black'
+];
 
 const euro = amount =>
   new Intl.NumberFormat('fr-FR', {
@@ -42,6 +46,7 @@ const euro = amount =>
     currency: 'EUR'
   }).format(amount);
 
+// AFFICHAGE DES PRODUITS
 function render() {
   const categoryOrder = [
     'Chaussures',
@@ -51,16 +56,27 @@ function render() {
     'Montres'
   ];
 
-  const list = products
-    .filter(product =>
-      (activeCategory === 'all' || product.category === activeCategory) &&
-      (activeBrand === 'all' || product.brand === activeBrand)
-    )
-    .sort((a, b) =>
-      categoryOrder.indexOf(a.category) - categoryOrder.indexOf(b.category) ||
-      a.brand.localeCompare(b.brand, 'fr') ||
-      a.name.localeCompare(b.name, 'fr')
+  let list;
+
+  // ACCUEIL : UNIQUEMENT LES TROIS DIOR
+  if (activeCategory === 'all') {
+    list = products.filter(product =>
+      homeProducts.includes(product.id)
     );
+  } else {
+    // LES CATÉGORIES AFFICHENT LE CATALOGUE COMPLET
+    list = products.filter(product =>
+      product.category === activeCategory &&
+      (activeBrand === 'all' || product.brand === activeBrand)
+    );
+  }
+
+  list.sort((a, b) =>
+    categoryOrder.indexOf(a.category) -
+      categoryOrder.indexOf(b.category) ||
+    a.brand.localeCompare(b.brand, 'fr') ||
+    a.name.localeCompare(b.name, 'fr')
+  );
 
   $('#productGrid').innerHTML = list.map(product => `
     <article class="product-card" data-id="${product.id}">
@@ -72,9 +88,11 @@ function render() {
           loading="lazy"
         >
       </div>
+
       <div class="product-info">
         <div class="product-brand">${product.brand}</div>
         <h3 class="product-name">${product.name}</h3>
+
         <div class="product-bottom">
           <span class="product-price">${euro(product.price)}</span>
           <span class="view-link">VOIR ↗</span>
@@ -87,7 +105,9 @@ function render() {
     `${list.length} article${list.length > 1 ? 's' : ''}`;
 
   $('#catalogTitle').textContent =
-    activeCategory === 'all' ? 'Toutes les pièces' : activeCategory;
+    activeCategory === 'all'
+      ? 'La sélection Dior'
+      : activeCategory;
 
   $('#catalogEyebrow').textContent =
     activeCategory === 'all'
@@ -102,18 +122,21 @@ function render() {
   });
 
   $('#productGrid').querySelectorAll('.product-card').forEach(card => {
-    card.addEventListener('click', () => openProduct(card.dataset.id));
+    card.addEventListener('click', () => {
+      openProduct(card.dataset.id);
+    });
   });
 
   renderBrandChips();
 }
 
+// FILTRES PAR MARQUE
 function renderBrandChips() {
   const brands = [
     ...new Set(
       products
         .filter(product =>
-          activeCategory === 'all' ||
+          activeCategory !== 'all' &&
           product.category === activeCategory
         )
         .map(product => product.brand)
@@ -126,20 +149,23 @@ function renderBrandChips() {
       `<option value="${brand}">${brand}</option>`
     ).join('');
 
-  if (activeBrand !== 'all' && !brands.includes(activeBrand)) {
+  if (!brands.includes(activeBrand)) {
     activeBrand = 'all';
   }
 
   $('#brandFilter').value = activeBrand;
 
-  $('#brandChips').innerHTML = ['all', ...brands].map(brand => `
-    <button
-      class="brand-chip ${brand === activeBrand ? 'active' : ''}"
-      data-brand="${brand}"
-    >
-      ${brand === 'all' ? 'Toutes les marques' : brand}
-    </button>
-  `).join('');
+  $('#brandChips').innerHTML =
+    activeCategory === 'all'
+      ? ''
+      : ['all', ...brands].map(brand => `
+          <button
+            class="brand-chip ${brand === activeBrand ? 'active' : ''}"
+            data-brand="${brand}"
+          >
+            ${brand === 'all' ? 'Toutes les marques' : brand}
+          </button>
+        `).join('');
 
   $('#brandChips').querySelectorAll('button').forEach(button => {
     button.onclick = () => {
@@ -149,12 +175,17 @@ function renderBrandChips() {
   });
 }
 
+// NAVIGATION DES CATÉGORIES
 function chooseCategory(category) {
   activeCategory = category;
   activeBrand = 'all';
+
   render();
 
-  $('#catalog').scrollIntoView({ behavior: 'smooth' });
+  $('#catalog').scrollIntoView({
+    behavior: 'smooth'
+  });
+
   $('#mainNav').classList.remove('open');
 }
 
@@ -170,45 +201,62 @@ $('#brandFilter').addEventListener('change', event => {
 });
 
 $('#discover').onclick = () => {
-  $('#catalog').scrollIntoView({ behavior: 'smooth' });
+  $('#catalog').scrollIntoView({
+    behavior: 'smooth'
+  });
 };
 
 $('#mobileMenu').onclick = () => {
   $('#mainNav').classList.toggle('open');
 };
 
+// FICHE PRODUIT
 function openProduct(id) {
   const product = products.find(item => item.id === id);
   if (!product) return;
 
   let sizeOptions = [];
 
-  if (product.sizes) {
-    if (product.sizes === '37 à 45') {
-      sizeOptions = Array.from({ length: 9 }, (_, index) => 37 + index);
-    } else if (product.sizes === 'S à XXL') {
-      sizeOptions = ['S', 'M', 'L', 'XL', 'XXL'];
-    } else {
-      sizeOptions = product.sizes.split(',').map(size => size.trim());
-    }
+  if (product.sizes === '37 à 45') {
+    sizeOptions = Array.from(
+      { length: 9 },
+      (_, index) => 37 + index
+    );
+  } else if (product.sizes === 'S à XXL') {
+    sizeOptions = ['S', 'M', 'L', 'XL', 'XXL'];
+  } else if (product.sizes) {
+    sizeOptions = product.sizes
+      .split(',')
+      .map(size => size.trim());
   }
 
   $('#modalContent').innerHTML = `
     <div class="modal-product">
-      <img src="${imagePath(product.image)}" alt="${product.name}">
+
+      <img
+        src="${imagePath(product.image)}"
+        alt="${product.name}"
+      >
+
       <div>
-        <p class="eyebrow">${product.brand} · ${product.category}</p>
+        <p class="eyebrow">
+          ${product.brand} · ${product.category}
+        </p>
+
         <h2>${product.name}</h2>
+
         <p>
           ${product.audience ? `Collection : ${product.audience}. ` : ''}
           ${product.sizes ? `Tailles indiquées : ${product.sizes}.` : ''}
         </p>
+
         <div class="modal-price">${euro(product.price)}</div>
 
         ${sizeOptions.length ? `
           <label class="size-label" for="sizeSelect">
             CHOISIR UNE TAILLE
           </label>
+
           <select id="sizeSelect" class="size-select">
             <option value="">Sélectionner</option>
             ${sizeOptions.map(size =>
@@ -241,7 +289,11 @@ function openProduct(id) {
     if (existing) {
       existing.quantity++;
     } else {
-      cart.push({ id, size, quantity: 1 });
+      cart.push({
+        id,
+        size,
+        quantity: 1
+      });
     }
 
     updateCart();
@@ -260,6 +312,7 @@ $('#productModal').onclick = event => {
   }
 };
 
+// PANIER
 function updateCart() {
   const count = cart.reduce(
     (total, item) => total + item.quantity,
@@ -281,20 +334,28 @@ function updateCart() {
 
         return `
           <div class="cart-row">
-            <img src="${imagePath(product.image)}" alt="${product.name}">
+
+            <img
+              src="${imagePath(product.image)}"
+              alt="${product.name}"
+            >
+
             <div>
               <small>${product.brand}</small>
               <strong>${product.name}</strong>
+
               <small>
                 ${item.size ? `Taille : ${item.size} · ` : ''}
                 ${euro(product.price)}
               </small>
+
               <div class="qty-controls">
                 <button data-dec="${item.id}" data-size="${item.size}">−</button>
                 <span>${item.quantity}</span>
                 <button data-inc="${item.id}" data-size="${item.size}">+</button>
               </div>
             </div>
+
             <button
               class="remove"
               data-remove="${item.id}"
@@ -302,6 +363,7 @@ function updateCart() {
             >
               RETIRER
             </button>
+
           </div>
         `;
       }).join('')
@@ -323,6 +385,7 @@ function updateCart() {
         !(item.id === button.dataset.remove &&
           item.size === button.dataset.size)
       );
+
       updateCart();
     };
   });
@@ -346,6 +409,7 @@ function changeQty(id, size, difference) {
 
 function showCart() {
   updateCart();
+
   $('#overlay').classList.add('open');
   $('#cartDrawer').classList.add('open');
   $('#cartDrawer').setAttribute('aria-hidden', 'false');
@@ -361,6 +425,7 @@ $('#openCart').onclick = showCart;
 $('#closeCart').onclick = hideCart;
 $('#overlay').onclick = hideCart;
 
+// PAIEMENT
 $('#checkout').onclick = async () => {
   if (!cart.length) {
     toast('Ton panier est vide.');
@@ -370,14 +435,20 @@ $('#checkout').onclick = async () => {
   try {
     const response = await fetch('/api/create-checkout-session', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ items: cart })
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        items: cart
+      })
     });
 
     const data = await response.json();
 
     if (!response.ok) {
-      throw new Error(data.error || 'Paiement indisponible');
+      throw new Error(
+        data.error || 'Paiement indisponible'
+      );
     }
 
     if (data.url) {
@@ -388,6 +459,7 @@ $('#checkout').onclick = async () => {
   }
 };
 
+// NOTIFICATIONS
 function toast(message) {
   const element = $('#toast');
 
@@ -401,6 +473,7 @@ function toast(message) {
   }, 3500);
 }
 
+// INITIALISATION
 $('#year').textContent = new Date().getFullYear();
 
 const params = new URLSearchParams(window.location.search);
@@ -414,4 +487,6 @@ if (params.get('payment') === 'cancelled') {
 }
 
 render();
+updateCart();
+
 updateCart();
