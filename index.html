@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#050505"><meta name="description" content="LUXORA Fashion Store — chaussures, textile, maillots, casquettes et montres.">
+  <title>LUXORA — Fashion Store</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="announcement">LUXORA FASHION STORE <span>—</span> COLLECTIONS & STYLE</div>
+  <header class="topbar">
+    <a class="brand" href="#home" aria-label="Accueil LUXORA"><img src="/images/luxora-logo.webp" alt="LUXORA Fashion Store"></a>
+    <nav id="mainNav" class="nav" aria-label="Catégories">
+      <button class="nav-link active" data-category="all">Accueil</button>
+      <button class="nav-link" data-category="Chaussures">Chaussures</button>
+      <button class="nav-link" data-category="Textile">Textile</button>
+      <button class="nav-link" data-category="Maillots">Maillots</button>
+      <button class="nav-link" data-category="Casquettes">Casquettes</button>
+      <button class="nav-link" data-category="Montres">Montres</button>
+    </nav>
+    <button class="cart-trigger" id="openCart" aria-label="Ouvrir le panier">PANIER <span id="cartCount">0</span></button>
+    <button class="mobile-menu" id="mobileMenu" aria-label="Afficher le menu">☰</button>
+  </header>
+
+  <main id="home">
+    <section class="hero">
+      <div class="hero-mark"><img src="/images/luxora-logo-large.webp" alt="LUXORA Fashion Store"></div>
+      <div class="hero-copy"><p class="eyebrow">L'ART DU STYLE</p><h1>Affirmez votre<br><em>signature.</em></h1><p>Une sélection de pièces et d'essentiels pour chaque style.</p><button class="light-button" id="discover">DÉCOUVRIR LA COLLECTION <span>↘</span></button></div>
+      <div class="hero-orbit orbit-one"></div><div class="hero-orbit orbit-two"></div><div class="hero-index">01 / LUXORA COLLECTION</div>
+    </section>
+
+    <section class="category-strip" aria-label="Accès rapide aux catégories">
+      <button data-category="Chaussures"><span>01</span>CHAUSSURES <b>↗</b></button><button data-category="Textile"><span>02</span>TEXTILE <b>↗</b></button><button data-category="Maillots"><span>03</span>MAILLOTS <b>↗</b></button><button data-category="Casquettes"><span>04</span>CASQUETTES <b>↗</b></button><button data-category="Montres"><span>05</span>MONTRES <b>↗</b></button>
+    </section>
+
+    <section class="catalog section-wrap" id="catalog">
+      <div class="section-heading"><div><p class="eyebrow" id="catalogEyebrow">LA SÉLECTION LUXORA</p><h2 id="catalogTitle">Toutes les pièces</h2></div><div class="filters"><label class="sr-only" for="brandFilter">Filtrer par marque</label><select id="brandFilter"><option value="all">Toutes les marques</option></select><span id="productCount" class="product-count">22 articles</span></div></div>
+      <div id="brandChips" class="brand-chips"></div>
+      <div id="productGrid" class="product-grid"></div>
+    </section>
+
+    <section class="manifesto"><div class="manifesto-logo">L.</div><p class="eyebrow">LUXORA FASHION STORE</p><h2>Le style est<br><em>une attitude.</em></h2><p>Explorez nos univers et trouvez votre prochaine pièce signature.</p></section>
+  </main>
+
+  <footer><img src="/images/luxora-logo.webp" alt="LUXORA"><div><span>© <span id="year"></span> LUXORA FASHION STORE</span><span>MENTIONS LÉGALES · CONDITIONS · CONFIDENTIALITÉ</span></div></footer>
+
+  <div class="overlay" id="overlay"></div>
+  <aside class="cart-drawer" id="cartDrawer" aria-label="Votre panier" aria-hidden="true"><div class="drawer-head"><div><p class="eyebrow">VOTRE SÉLECTION</p><h2>Panier <span id="drawerCount">(0)</span></h2></div><button class="icon-button" id="closeCart" aria-label="Fermer">×</button></div><div id="cartItems" class="cart-items"><p class="empty-cart">Votre panier est encore vide.</p></div><div class="drawer-bottom"><div class="total-line"><span>Total estimé</span><strong id="cartTotal">0,00 €</strong></div><button class="checkout-button" id="checkout">PASSER AU PAIEMENT <span>→</span></button><p class="secure-note">Paiement Stripe sécurisé — disponible après activation du compte marchand.</p></div></aside>
+
+  <div class="modal-backdrop" id="productModal"><div class="product-modal"><button class="icon-button modal-close" id="closeModal" aria-label="Fermer">×</button><div id="modalContent"></div></div></div>
+  <div class="toast" id="toast" role="status"></div>
+  <script src="/app.js"></script>
+</body></html>
